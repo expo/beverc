@@ -1,6 +1,7 @@
 package beverc.compiler.handlers
 
 import beverc.model.ClassShape
+import beverc.model.FunctionShape
 import beverc.model.FunctionTemplate
 import beverc.model.MemberShape
 import beverc.model.TAccessor
@@ -32,10 +33,11 @@ import beverc.model.expr.TExpr
  * `self.callMember("describe", arg("suffix", "?"))`; a splice parameter is marked `@Splice`.
  */
 object KotlinLikeModelRenderer {
-  /** Renders a captured model: a [FunctionTemplate] or a [ClassShape]. */
+  /** Renders a captured model: a [FunctionTemplate], a [ClassShape] or a [FunctionShape]. */
   fun renderModel(model: Any): String = when (model) {
     is FunctionTemplate -> render(model)
     is ClassShape -> render(model)
+    is FunctionShape -> render(model)
     else -> error("Not a beverc model: ${model.javaClass.name}")
   }
 
@@ -73,20 +75,29 @@ object KotlinLikeModelRenderer {
         is MemberShape.Property -> {
           append(if (member.isVar) "var " else "val ").append(member.name).append(": ").append(types.type(member.type))
         }
-        is MemberShape.Function -> {
-          if (member.isOperator) append("operator ")
-          if (member.isInfix) append("infix ")
-          if (member.isExternal) append("external ")
-          append("fun ")
-          member.receiverType?.let { append(types.type(it)).append('.') }
-          append(member.name)
-          append(member.parameters.joinToString(", ", "(", ")") { types.parameter(it, defaultValue = null) })
-          append(types.returnType(member.returnType))
-        }
+        is MemberShape.Function -> function(member, types)
       }
       appendLine()
     }
     append("}")
+  }
+
+  fun render(shape: FunctionShape): String = buildString {
+    val types = TypeRenderer(shape.typeParameters)
+    append(visibility(shape.function.visibility))
+    function(shape.function, types, typeParameters = types.typeParameters(shape.typeParameters))
+  }
+
+  private fun StringBuilder.function(function: MemberShape.Function, types: TypeRenderer, typeParameters: String = "") {
+    if (function.isOperator) append("operator ")
+    if (function.isInfix) append("infix ")
+    if (function.isExternal) append("external ")
+    append("fun ")
+    if (typeParameters.isNotEmpty()) append(typeParameters).append(' ')
+    function.receiverType?.let { append(types.type(it)).append('.') }
+    append(function.name)
+    append(function.parameters.joinToString(", ", "(", ")") { types.parameter(it, defaultValue = null) })
+    append(types.returnType(function.returnType))
   }
 
   internal fun visibility(visibility: TVisibility): String =

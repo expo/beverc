@@ -2,6 +2,7 @@ package beverc.fir
 
 import beverc.internal.toVisibility
 import beverc.model.ClassShape
+import beverc.model.FunctionShape
 import beverc.model.MemberShape
 import beverc.model.TClassKind
 import beverc.model.TModality
@@ -72,6 +73,22 @@ internal fun ClassShape.bind(typeArguments: List<ConeKotlinType>): BoundShape {
     "Shape '$name' has ${typeParameters.size} type parameter(s), got ${typeArguments.size} type argument(s)"
   }
   return BoundShape(this, typeArguments.toList())
+}
+
+/** A [FunctionShape] with its type parameters bound to the types of one generated function. */
+public class BoundFunctionShape internal constructor(
+  public val shape: FunctionShape,
+  public val typeArguments: List<ConeKotlinType>
+)
+
+/** Binds the type parameters of the shape function, in declaration order. */
+public fun FunctionShape.bind(vararg typeArguments: ConeKotlinType): BoundFunctionShape = bind(typeArguments.asList())
+
+internal fun FunctionShape.bind(typeArguments: List<ConeKotlinType>): BoundFunctionShape {
+  require(typeArguments.size == typeParameters.size) {
+    "Shape '$name' has ${typeParameters.size} type parameter(s), got ${typeArguments.size} type argument(s)"
+  }
+  return BoundFunctionShape(this, typeArguments.toList())
 }
 
 /** Names of the shape's members, in declaration order. */
@@ -300,6 +317,22 @@ public fun FirExtension.createFunctionFromShape(
   )
 }
 
+/**
+ * Creates a member of [owner] from the shape function (`shape(::overload)`), named [name] (by default the shape
+ * function's name, so one shape can stand for e.g. a generated overload of each user function), with [parameters]
+ * in place of its `vararg ...: ParameterSplice`.
+ */
+public fun FirExtension.createFunctionFromShape(
+  owner: FirClassSymbol<*>,
+  shape: BoundFunctionShape,
+  key: GeneratedDeclarationKey,
+  name: Name = Name.identifier(shape.shape.name),
+  parameters: List<ShapeParameter> = emptyList(),
+): FirNamedFunction {
+  val types = typesOf(shape.shape.name, shape.typeArguments, owner)
+  return createFunction(owner, types, shape.shape.function, Modality.FINAL, key, name, parameters)
+}
+
 private fun FirExtension.createFunction(
   owner: FirClassSymbol<*>,
   shape: BoundShape,
@@ -309,6 +342,18 @@ private fun FirExtension.createFunction(
   parameters: List<ShapeParameter>,
 ): FirNamedFunction {
   val types = typesOf(shape, owner)
+  return createFunction(owner, types, function, generatedModality(shape.shape, function), key, name, parameters)
+}
+
+private fun FirExtension.createFunction(
+  owner: FirClassSymbol<*>,
+  types: ConeTypes,
+  function: MemberShape.Function,
+  modality: Modality,
+  key: GeneratedDeclarationKey,
+  name: Name,
+  parameters: List<ShapeParameter>,
+): FirNamedFunction {
   return createMemberFunction(
     owner,
     key,
@@ -316,7 +361,7 @@ private fun FirExtension.createFunction(
     types.cone(function.returnType)
   ) {
     visibility = function.visibility.toVisibility()
-    modality = generatedModality(shape.shape, function)
+    this.modality = modality
     status {
       if (function.isOverride) {
         isOverride = true
@@ -353,11 +398,13 @@ private fun generatedModality(shape: ClassShape, member: MemberShape): Modality 
 
 /** Cone types of a bound shape: its type parameters are the bound type arguments; `This` is [owner]. */
 private fun FirExtension.typesOf(shape: BoundShape, owner: FirClassSymbol<*>?) =
-  ConeTypes(session, owner, "Shape '${shape.shape.name}'") { parameter ->
-    val argument = shape
-      .typeArguments
+  typesOf(shape.shape.name, shape.typeArguments, owner)
+
+private fun FirExtension.typesOf(name: String, typeArguments: List<ConeKotlinType>, owner: FirClassSymbol<*>?) =
+  ConeTypes(session, owner, "Shape '$name'") { parameter ->
+    val argument = typeArguments
       .getOrNull(parameter.index)
-      ?: error("Shape '${shape.shape.name}' references unknown type parameter #${parameter.index}")
+      ?: error("Shape '$name' references unknown type parameter #${parameter.index}")
 
     if (parameter.isNullable) {
       argument.withNullability(true, session.typeContext)

@@ -27,5 +27,17 @@ abstract class Nested {
   <!UNSUPPORTED_IN_TEMPLATE!>class Inner<!>
 }
 
+fun notAShapeFunction(): Int = 0
+
+val notShapeFunction = <!NOT_A_SHAPE_REFERENCE!>shape(::notAShapeFunction)<!>
+
+class HoldsShapeFunction {
+  <!UNSUPPORTED_IN_TEMPLATE!>@Shape
+  fun member(): Int = 0<!>
+}
+
+@Shape
+fun shapeFunctionWithDefault(<!UNSUPPORTED_IN_TEMPLATE!>x: Int = 1<!>): Int = x
+
 // Only calls of the intrinsic are rewritten: a reference to it would throw when invoked.
 val shapeReference: (kotlin.reflect.KClass<*>) -> beverc.model.ClassShape = <!INTRINSIC_REFERENCE!>::shape<!>

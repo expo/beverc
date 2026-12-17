@@ -151,7 +151,6 @@ public open class BevercDeclarationGenerator(
     val function = createFunctionFromShape(
       owner = context.owner,
       shape = spec.shape.bind(spec.typeArguments(context)),
-      member = spec.member,
       key = spec.key,
       name = sibling.name,
       parameters = spec.parameters(context),

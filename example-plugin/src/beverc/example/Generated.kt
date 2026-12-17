@@ -43,11 +43,13 @@ object RegistrationShape {
   val typeName: String = ""
 }
 
-/** The sibling: a `prefix` first, then the original's parameters; `R` is the original's return type. */
+/**
+ * The sibling: a `prefix` first, then the original's parameters; `R` is the original's return type. A top-level
+ * shape function, referenced as `shape(::prefixed)`: public like the generated overload, and its body is ignored
+ * (filled in IR by `sibling(body = ...)`).
+ */
 @Shape
-private abstract class PrefixedShape<R> {
-  abstract fun prefixed(prefix: String, vararg parameters: ParameterSplice): R
-}
+fun <R> prefixed(prefix: String, vararg parameters: ParameterSplice): R = TODO()
 
 internal object SiblingKey : GeneratedDeclarationKey() {
   override fun toString(): String = "Sibling"
@@ -86,7 +88,7 @@ val GeneratedFeature = bevercPlugin {
 
   functionsAnnotatedWith("beverc.example.WithSibling") {
     sibling(
-      shape(PrefixedShape::class), "prefixed", SiblingKey,
+      shape(::prefixed), SiblingKey,
       typeArguments = { listOf(original.resolvedReturnType) },
       parameters = { original.valueParameterSymbols.map { ShapeParameter(it.name, it.resolvedReturnType) } },
       // The sibling joins all of its arguments, and names the function it was generated for.

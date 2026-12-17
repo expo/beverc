@@ -1,6 +1,7 @@
 package beverc.compiler.handlers
 
 import beverc.model.ClassShape
+import beverc.model.FunctionShape
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
@@ -103,7 +104,11 @@ private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?): String? {
   }
   if (!GeneratedModelReader.isBuilderCall(this)) return null
   val model = GeneratedModelReader.read(this)
-  val kind = if (model is ClassShape) "classShape" else "functionTemplate"
+  val kind = when (model) {
+    is ClassShape -> "classShape"
+    is FunctionShape -> "functionShape"
+    else -> "functionTemplate"
+  }
   return "// $location: $kind\n${KotlinLikeModelRenderer.renderModel(model)}\n"
 }
 

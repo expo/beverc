@@ -34,6 +34,25 @@ public class ClassShape(
   override fun toString(): String = "ClassShape($name, ${members.size} members)"
 }
 
+/**
+ * The captured shape of a top-level `@Shape` function: the signature of one function a plugin generates in FIR,
+ * e.g. as a sibling of each selected function (`FunctionsBuilder.sibling`). Its body is ignored.
+ *
+ * [TType.TypeParameter] refers to the function's own [typeParameters], which are substituted when the shape is
+ * used (see `beverc.fir.bind`), and [TType.This] is the class the function is generated in.
+ */
+@Serializable
+public class FunctionShape(
+  public val typeParameters: List<TTypeParameter>,
+  /** The signature. Top-level functions are final and override nothing, so the generated member is final too. */
+  public val function: MemberShape.Function,
+) : ModelNode {
+  public val name: String
+    get() = function.name
+
+  override fun toString(): String = "FunctionShape($name)"
+}
+
 @Serializable
 public enum class TClassKind { CLASS, INTERFACE, OBJECT }
 
