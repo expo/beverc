@@ -39,5 +39,14 @@ class HoldsShapeFunction {
 @Shape
 fun shapeFunctionWithDefault(<!UNSUPPORTED_IN_TEMPLATE!>x: Int = 1<!>): Int = x
 
+<!UNSUPPORTED_IN_TEMPLATE!>@Shape
+fun <T> genericShapeFunction(): List<T> = shapeBody()<!>
+
+<!UNSUPPORTED_IN_TEMPLATE!>@Shape
+fun nullableReturnSplice(): ReturnTypeSplice? = null<!>
+
+@Shape
+fun returnSpliceAsParameter(<!UNSUPPORTED_IN_TEMPLATE!>value: ReturnTypeSplice<!>): Int = 0
+
 // Only calls of the intrinsic are rewritten: a reference to it would throw when invoked.
 val shapeReference: (kotlin.reflect.KClass<*>) -> beverc.model.ClassShape = <!INTRINSIC_REFERENCE!>::shape<!>

@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.name.Name
 internal class SiblingSpec(
   val shape: FunctionShape,
   val key: GeneratedDeclarationKey,
-  val typeArguments: SiblingContext.() -> List<ConeKotlinType>,
+  val returnType: (SiblingContext.() -> ConeKotlinType)?,
   val parameters: SiblingContext.() -> List<ShapeParameter>,
   val name: SiblingContext.() -> Name,
   val body: BodyReplacementSpec?,

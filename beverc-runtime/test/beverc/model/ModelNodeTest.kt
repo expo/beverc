@@ -111,15 +111,29 @@ class ModelNodeTest {
           isExternal = true, receiverType = TType.This(isNullable = true),
           parameters = listOf(TParameter(TValueSymbol("values"), string, isSplice = false, int, false, true, null)),
           returnType = r,
+          isReturnTypeSplice = false,
         ),
       ),
     )
   }
 
+  private val functionShape = FunctionShape(
+    MemberShape.Function(
+      "overload", TVisibility.PRIVATE, TModality.FINAL, isOverride = false, isOperator = false, isInfix = false,
+      isExternal = true, receiverType = null,
+      parameters = listOf(
+        TParameter(TValueSymbol("pointer"), TType.Class("kotlin/Long", emptyList(), false), false, null, false, false, null),
+        TParameter(TValueSymbol("rest"), TType.Class("beverc/ParameterSplice", emptyList(), false), true, null, false, false, null),
+      ),
+      returnType = TType.Class("beverc/ReturnTypeSplice", emptyList(), isNullable = false),
+      isReturnTypeSplice = true,
+    ),
+  )
+
   @Test
   fun `templates and shapes round trip through the binary format`() {
     val serializer = ModelNode.serializer()
-    for (model in listOf(template(expressions), shape)) {
+    for (model in listOf(template(expressions), shape, functionShape)) {
       val bytes = BevercFormat.encodeToByteArray(serializer, model)
       val decoded = BevercFormat.decodeFromByteArray(serializer, bytes)
       assertEquals(model.javaClass, decoded.javaClass)

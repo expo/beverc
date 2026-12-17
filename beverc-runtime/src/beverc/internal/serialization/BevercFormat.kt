@@ -13,7 +13,7 @@ import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
 /** A version byte, a table of UTF-8 strings in first-use order, then the model with strings stored as indexes. */
-internal const val VERSION = 1
+internal const val VERSION = 2
 
 /** Each operation owns its string table and symbol identities. */
 internal object BevercFormat : BinaryFormat {

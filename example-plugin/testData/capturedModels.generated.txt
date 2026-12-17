@@ -267,24 +267,24 @@ fun platformInfo(): String {
 
 // FILE: beverc/example/Generated.kt
 
-// Generated.kt:76: classShape
+// Generated.kt:78: classShape
 object RegistrationShape {
   private constructor() /* primary */
   val typeName: String
 }
 
-// Generated.kt:79: lambdaTemplate
+// Generated.kt:81: lambdaTemplate
 // (the same model as Described.kt:70)
 
-// Generated.kt:85: lambdaTemplate
+// Generated.kt:87: lambdaTemplate
 template { @Splice name: String ->
   "registered as ${name}"
 }
 
-// Generated.kt:91: functionShape
-fun <R> prefixed(prefix: String, @Splice parameters: ParameterSplice): R
+// Generated.kt:93: functionShape
+fun prefixed(prefix: String, @Splice parameters: ParameterSplice): ReturnTypeSplice
 
-// Generated.kt:97: lambdaTemplate
+// Generated.kt:99: lambdaTemplate
 template { @Splice from: Int ->
   buildString {
     forEachParameter { p ->
@@ -294,7 +294,7 @@ template { @Splice from: Int ->
   }
 }
 
-// Generated.kt:108: lambdaTemplate
+// Generated.kt:110: lambdaTemplate
 template { self: This, @Splice sibling: FunctionRef ->
   self.callRef(sibling, "Hello", mapParameters { p ->
     p.value

@@ -166,7 +166,7 @@ functionsAnnotatedWith("my.Forward") {
 }
 @Shape private abstract class CompanionShape<T> private constructor() { abstract val describer: DescriberMirror<T> }
 @Shape object InfoShape { val typeName: String = "" }
-@Shape private fun <R> prefixed(prefix: String, vararg parameters: ParameterSplice): R = TODO()  // a function shape
+@Shape fun prefixed(prefix: String, vararg parameters: ParameterSplice): ReturnTypeSplice = shapeBody()  // a function shape
 
 val Generated = bevercPlugin {
     classesAnnotatedWith("my.Described") {
@@ -195,7 +195,7 @@ val Generated = bevercPlugin {
 
     functionsAnnotatedWith("my.WithSibling") {
         sibling(shape(::prefixed), Key,
-            typeArguments = { listOf(original.resolvedReturnType) },
+            returnType = { original.resolvedReturnType },
             parameters = { original.valueParameterSymbols.map { ShapeParameter(it.name, it.resolvedReturnType) } },
             body = { template { -> buildString { forEachParameter { p -> append(p.value) } } } })
         replaceBody {
@@ -207,8 +207,9 @@ val Generated = bevercPlugin {
 ```
 
 A top-level `@Shape` function describes a single function and is referenced rather than named: `shape(::prefixed)`.
-Kotlin infers the type arguments of that reference, so the function's type parameters can only be used as its whole
-return type (`R` or `R?`); parameters whose types the plugin computes go through `vararg ...: ParameterSplice`.
+It is not generic: the parameters the plugin computes go where `vararg ...: ParameterSplice` is, and a
+`ReturnTypeSplice` return type is replaced by the one the plugin passes (`returnType`). Its body is never used, so
+write `external` or `= shapeBody()`.
 
 From a hand-written FIR extension:
 
@@ -221,8 +222,8 @@ override fun generateNestedClassLikeDeclaration(owner, name, context) =
 override fun generateFunctions(callableId, context) =
     createFunctionsFromShape(context!!.owner, codecShape.bind(recordType), callableId.callableName, Key).map { it.symbol }
 
-createFunctionFromShape(owner, shape(::nativeOverload).bind(returnType), Key, name = original.name,
-    parameters = original.valueParameterSymbols.map { ShapeParameter(it.name, typeOf(it)) })
+createFunctionFromShape(owner, shape(::nativeOverload), Key, name = original.name,
+    parameters = original.valueParameterSymbols.map { ShapeParameter(it.name, typeOf(it)) }, returnType = returnType)
 createMemberFunctionFromTemplate(owner, template(This::greet).instantiate("greet", mapOf("className" to "X")))
 createTopLevelFunctionFromTemplate(FqName("my.generated"), template(String::shout).instantiate(splices = mapOf("suffix" to "!")))
 ```

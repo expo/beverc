@@ -31,24 +31,30 @@ public class FunctionsBuilder internal constructor(private val selector: Functio
 
   /**
    * Generates a function from the top-level `@Shape` function [shape] (`shape(::overload)`) next to each matching
-   * member function. [typeArguments] binds the shape function's type parameters. By default [name] creates an
-   * overload of the original. [parameters] replaces `vararg ...: ParameterSplice` in the signature.
-   * [body] supplies the implementation in IR and can be omitted for an `external` function.
+   * member function. By default [name] creates an overload of the original. [parameters] replaces
+   * `vararg ...: ParameterSplice` in the signature, and [returnType] is required when the shape function returns
+   * `ReturnTypeSplice` (e.g. `{ original.resolvedReturnType }`). [body] supplies the implementation in IR and can
+   * be omitted for an `external` function.
    *
    * [BodyContext.generatedSibling] and [BodyContext.generatedFrom] link the two functions across overloads.
    */
   public fun sibling(
     shape: FunctionShape,
     key: GeneratedDeclarationKey = BevercShapeKey,
-    typeArguments: SiblingContext.() -> List<ConeKotlinType> = { emptyList() },
+    returnType: (SiblingContext.() -> ConeKotlinType)? = null,
     parameters: SiblingContext.() -> List<ShapeParameter> = { emptyList() },
     name: SiblingContext.() -> Name = { original.name },
     body: (BodyContext.() -> FunctionTemplate?)? = null,
   ) {
+    if (shape.function.isReturnTypeSplice) {
+      requireNotNull(returnType) { "Shape function '${shape.name}' returns `ReturnTypeSplice`: pass `returnType`" }
+    } else {
+      require(returnType == null) { "Shape function '${shape.name}' does not return `ReturnTypeSplice`: drop `returnType`" }
+    }
     siblings += SiblingSpec(
       shape = shape,
       key = key,
-      typeArguments = typeArguments,
+      returnType = returnType,
       parameters = parameters,
       name = name,
       body = body?.let(::BodyReplacementSpec)

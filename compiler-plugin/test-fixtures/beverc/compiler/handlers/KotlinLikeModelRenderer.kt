@@ -83,17 +83,24 @@ object KotlinLikeModelRenderer {
   }
 
   fun render(shape: FunctionShape): String = buildString {
-    val types = TypeRenderer(shape.typeParameters)
     append(visibility(shape.function.visibility))
-    function(shape.function, types, typeParameters = types.typeParameters(shape.typeParameters))
+    function(shape.function, TypeRenderer(emptyList()))
   }
 
-  private fun StringBuilder.function(function: MemberShape.Function, types: TypeRenderer, typeParameters: String = "") {
-    if (function.isOperator) append("operator ")
-    if (function.isInfix) append("infix ")
-    if (function.isExternal) append("external ")
+  private fun StringBuilder.function(function: MemberShape.Function, types: TypeRenderer) {
+    if (function.isOperator){
+      append("operator ")
+    }
+
+    if (function.isInfix){
+      append("infix ")
+    }
+
+    if (function.isExternal){
+      append("external ")
+    }
+
     append("fun ")
-    if (typeParameters.isNotEmpty()) append(typeParameters).append(' ')
     function.receiverType?.let { append(types.type(it)).append('.') }
     append(function.name)
     append(function.parameters.joinToString(", ", "(", ")") { types.parameter(it, defaultValue = null) })

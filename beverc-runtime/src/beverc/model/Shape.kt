@@ -38,12 +38,11 @@ public class ClassShape(
  * The captured shape of a top-level `@Shape` function: the signature of one function a plugin generates in FIR,
  * e.g. as a sibling of each selected function (`FunctionsBuilder.sibling`). Its body is ignored.
  *
- * [TType.TypeParameter] refers to the function's own [typeParameters], which are substituted when the shape is
- * used (see `beverc.fir.bind`), and [TType.This] is the class the function is generated in.
+ * It has no type parameters: the types the plugin computes are splices ([TParameter.isSplice],
+ * [MemberShape.Function.isReturnTypeSplice]). [TType.This] is the class the function is generated in.
  */
 @Serializable
 public class FunctionShape(
-  public val typeParameters: List<TTypeParameter>,
   /** The signature. Top-level functions are final and override nothing, so the generated member is final too. */
   public val function: MemberShape.Function,
 ) : ModelNode {
@@ -97,5 +96,7 @@ public sealed class MemberShape : ModelNode {
     /** A parameter with [TParameter.isSplice] marks where plugin-supplied parameters are inserted. */
     public val parameters: List<TParameter>,
     public val returnType: TType,
+    /** The return type is `ReturnTypeSplice`: the plugin passes the actual one when generating the function. */
+    public val isReturnTypeSplice: Boolean,
   ) : MemberShape()
 }

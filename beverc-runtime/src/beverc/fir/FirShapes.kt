@@ -75,22 +75,6 @@ internal fun ClassShape.bind(typeArguments: List<ConeKotlinType>): BoundShape {
   return BoundShape(this, typeArguments.toList())
 }
 
-/** A [FunctionShape] with its type parameters bound to the types of one generated function. */
-public class BoundFunctionShape internal constructor(
-  public val shape: FunctionShape,
-  public val typeArguments: List<ConeKotlinType>
-)
-
-/** Binds the type parameters of the shape function, in declaration order. */
-public fun FunctionShape.bind(vararg typeArguments: ConeKotlinType): BoundFunctionShape = bind(typeArguments.asList())
-
-internal fun FunctionShape.bind(typeArguments: List<ConeKotlinType>): BoundFunctionShape {
-  require(typeArguments.size == typeParameters.size) {
-    "Shape '$name' has ${typeParameters.size} type parameter(s), got ${typeArguments.size} type argument(s)"
-  }
-  return BoundFunctionShape(this, typeArguments.toList())
-}
-
 /** Names of the shape's members, in declaration order. */
 public val ClassShape.memberNameSet: Set<Name>
   get() = memberNames.mapTo(LinkedHashSet(), Name::identifier)
@@ -283,14 +267,15 @@ public fun FirExtension.createFunctionsFromShape(
         function,
         key,
         name,
-        emptyList()
+        parameters = emptyList(),
+        returnType = null,
       )
     }
 
 /**
  * Creates a member of [owner] from the shape function [member], named [name] (by default the shape's name, so
  * one shape function can stand for e.g. a generated overload of each user function), with [parameters] in place
- * of the shape's `vararg ...: ParameterSplice`.
+ * of the shape's `vararg ...: ParameterSplice` and [returnType] in place of a `ReturnTypeSplice` return type.
  */
 public fun FirExtension.createFunctionFromShape(
   owner: FirClassSymbol<*>,
@@ -299,6 +284,7 @@ public fun FirExtension.createFunctionFromShape(
   key: GeneratedDeclarationKey,
   name: Name = Name.identifier(member),
   parameters: List<ShapeParameter> = emptyList(),
+  returnType: ConeKotlinType? = null,
 ): FirNamedFunction {
   val function = shape
     .shape
@@ -313,24 +299,36 @@ public fun FirExtension.createFunctionFromShape(
     function,
     key,
     name,
-    parameters
+    parameters,
+    returnType,
   )
 }
 
 /**
- * Creates a member of [owner] from the shape function (`shape(::overload)`), named [name] (by default the shape
- * function's name, so one shape can stand for e.g. a generated overload of each user function), with [parameters]
- * in place of its `vararg ...: ParameterSplice`.
+ * Creates a member of [owner] from the top-level shape function [shape] (`shape(::overload)`), named [name] (by
+ * default the shape function's name, so one shape can stand for e.g. a generated overload of each user function),
+ * with [parameters] in place of its `vararg ...: ParameterSplice` and [returnType] in place of a `ReturnTypeSplice`
+ * return type.
  */
 public fun FirExtension.createFunctionFromShape(
   owner: FirClassSymbol<*>,
-  shape: BoundFunctionShape,
+  shape: FunctionShape,
   key: GeneratedDeclarationKey,
-  name: Name = Name.identifier(shape.shape.name),
+  name: Name = Name.identifier(shape.name),
   parameters: List<ShapeParameter> = emptyList(),
+  returnType: ConeKotlinType? = null,
 ): FirNamedFunction {
-  val types = typesOf(shape.shape.name, shape.typeArguments, owner)
-  return createFunction(owner, types, shape.shape.function, Modality.FINAL, key, name, parameters)
+  val types = typesOf(shape.name, typeArguments = emptyList(), owner)
+  return createFunction(
+    owner = owner,
+    types = types,
+    function = shape.function,
+    modality = Modality.FINAL,
+    key = key,
+    name = name,
+    parameters = parameters,
+    returnType = returnType
+  )
 }
 
 private fun FirExtension.createFunction(
@@ -340,9 +338,20 @@ private fun FirExtension.createFunction(
   key: GeneratedDeclarationKey,
   name: Name,
   parameters: List<ShapeParameter>,
+  returnType: ConeKotlinType?,
 ): FirNamedFunction {
   val types = typesOf(shape, owner)
-  return createFunction(owner, types, function, generatedModality(shape.shape, function), key, name, parameters)
+  val modality = generatedModality(shape.shape, function)
+  return createFunction(
+    owner = owner,
+    types = types,
+    function = function,
+    modality = modality,
+    key = key,
+    name = name,
+    parameters = parameters,
+    returnType = returnType
+  )
 }
 
 private fun FirExtension.createFunction(
@@ -353,12 +362,13 @@ private fun FirExtension.createFunction(
   key: GeneratedDeclarationKey,
   name: Name,
   parameters: List<ShapeParameter>,
+  returnType: ConeKotlinType?,
 ): FirNamedFunction {
   return createMemberFunction(
     owner,
     key,
     name,
-    types.cone(function.returnType)
+    returnTypeOf(function, returnType, types)
   ) {
     visibility = function.visibility.toVisibility()
     this.modality = modality
@@ -382,6 +392,19 @@ private fun FirExtension.createFunction(
     function.receiverType?.let { extensionReceiverType(types.cone(it)) }
     valueParameters(expand(function.parameters, parameters, types))
   }
+}
+
+/** The return type of [function]: the plugin's [spliced] one in place of the `ReturnTypeSplice` marker. */
+private fun returnTypeOf(function: MemberShape.Function, spliced: ConeKotlinType?, types: ConeTypes): ConeKotlinType {
+  if (function.isReturnTypeSplice) {
+    return requireNotNull(spliced) {
+      "Shape function '${function.name}' returns `ReturnTypeSplice`: pass the return type of the generated function"
+    }
+  }
+  require(spliced == null) {
+    "A return type was passed for shape function '${function.name}', which does not return `ReturnTypeSplice`"
+  }
+  return types.cone(function.returnType)
 }
 
 /**

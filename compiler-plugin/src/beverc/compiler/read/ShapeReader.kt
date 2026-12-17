@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
+import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 
@@ -73,7 +74,9 @@ internal class ShapeReader(private val shape: IrClass) {
           is IrSimpleFunction -> {
             if (declaration.isFakeOverride || declaration.correspondingPropertySymbol != null) {
               null
-            } else signatures.function(declaration)
+            } else {
+              signatures.function(declaration)
+            }
           }
 
           is IrConstructor -> {
@@ -109,11 +112,8 @@ internal class ShapeReader(private val shape: IrClass) {
         fail(function, "@Shape functions that are not top-level")
       }
 
-      val types = TypeContext(typeParameters = function.typeParameters, "shape '${function.name}'")
-      return FunctionShape(
-        typeParameters = function.typeParameters.map(types::typeParameter),
-        function = SignatureReader(types).function(function, ownTypeParameters = true),
-      )
+      val types = TypeContext(typeParameters = emptyList(), "shape '${function.name}'")
+      return FunctionShape(SignatureReader(types).function(function))
     }
   }
 }
@@ -142,10 +142,9 @@ private class SignatureReader(private val types: TypeContext) {
     )
   }
 
-  /** [ownTypeParameters]: the type parameters of [function] are the shape's, as for a `@Shape` function. */
-  fun function(function: IrSimpleFunction, ownTypeParameters: Boolean = false): MemberShape.Function {
-    if (!ownTypeParameters && function.typeParameters.isNotEmpty()) {
-      fail(function, "shape functions with their own type parameters")
+  fun function(function: IrSimpleFunction): MemberShape.Function {
+    if (function.typeParameters.isNotEmpty()) {
+      fail(function, "shape functions with their own type parameters (use ParameterSplice and ReturnTypeSplice)")
     }
 
     if (function.isSuspend) {
@@ -154,6 +153,12 @@ private class SignatureReader(private val types: TypeContext) {
 
     if (function.parameters.any { it.kind == IrParameterKind.Context }) {
       fail(function, "context parameters in shapes")
+    }
+
+    // `: ReturnTypeSplice`: the plugin passes the return type.
+    val isReturnTypeSplice = function.returnType.classOrNull?.owner?.classId == BevercNames.RETURN_TYPE_SPLICE_CLASS_ID
+    if (isReturnTypeSplice && function.returnType.isMarkedNullable()) {
+      fail(function, "a nullable ReturnTypeSplice (the plugin passes the whole return type, nullability included)")
     }
 
     return MemberShape.Function(
@@ -167,7 +172,12 @@ private class SignatureReader(private val types: TypeContext) {
       receiverType = function.parameters.firstOrNull { it.kind == IrParameterKind.ExtensionReceiver }
         ?.let { types.type(it.type, it) },
       parameters = function.parameters.filter { it.kind == IrParameterKind.Regular }.map(::parameter),
-      returnType = types.type(function.returnType, function),
+      returnType = if (isReturnTypeSplice) {
+        RETURN_TYPE_SPLICE
+      } else {
+        types.type(function.returnType, function)
+      },
+      isReturnTypeSplice = isReturnTypeSplice,
     )
   }
 
@@ -205,6 +215,15 @@ private class SignatureReader(private val types: TypeContext) {
         defaultValue = null,
       )
     }
+  }
+
+  private companion object {
+    /** The return type of a function returning `ReturnTypeSplice`, flagged by `isReturnTypeSplice`. */
+    val RETURN_TYPE_SPLICE = TType.Class(
+      classId = BevercNames.RETURN_TYPE_SPLICE_CLASS_ID.asString(),
+      arguments = emptyList(),
+      isNullable = false,
+    )
   }
 
   private fun modality(modality: Modality): TModality = when (modality) {

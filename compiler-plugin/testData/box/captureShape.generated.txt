@@ -1,5 +1,5 @@
 // box(): functionShape
-private external fun <R : Any> overload(pointer: Long, @Splice parameters: ParameterSplice): R?
+private external fun overload(pointer: Long, @Splice parameters: ParameterSplice): ReturnTypeSplice
 
 // box(): functionShape
 internal fun String.describe(codec: com.example.Codec<This>): Int

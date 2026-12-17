@@ -3,6 +3,7 @@ package beverc.example
 import beverc.Dynamic
 import beverc.Mirror
 import beverc.ParameterSplice
+import beverc.ReturnTypeSplice
 import beverc.Shape
 import beverc.This
 import beverc.callMember
@@ -13,6 +14,7 @@ import beverc.ir.functionRef
 import beverc.mapParameters
 import beverc.plugin.bevercPlugin
 import beverc.shape
+import beverc.shapeBody
 import beverc.template
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
@@ -44,12 +46,12 @@ object RegistrationShape {
 }
 
 /**
- * The sibling: a `prefix` first, then the original's parameters; `R` is the original's return type. A top-level
- * shape function, referenced as `shape(::prefixed)`: public like the generated overload, and its body is ignored
- * (filled in IR by `sibling(body = ...)`).
+ * The sibling: a `prefix` first, then the original's parameters, returning what the original returns. A top-level
+ * shape function, referenced as `shape(::prefixed)`: public like the generated overload. Its body is never used:
+ * the sibling's is filled in IR by `sibling(body = ...)`.
  */
 @Shape
-fun <R> prefixed(prefix: String, vararg parameters: ParameterSplice): R = TODO()
+fun prefixed(prefix: String, vararg parameters: ParameterSplice): ReturnTypeSplice = shapeBody()
 
 internal object SiblingKey : GeneratedDeclarationKey() {
   override fun toString(): String = "Sibling"
@@ -89,7 +91,7 @@ val GeneratedFeature = bevercPlugin {
   functionsAnnotatedWith("beverc.example.WithSibling") {
     sibling(
       shape(::prefixed), SiblingKey,
-      typeArguments = { listOf(original.resolvedReturnType) },
+      returnType = { original.resolvedReturnType },
       parameters = { original.valueParameterSymbols.map { ShapeParameter(it.name, it.resolvedReturnType) } },
       // The sibling joins all of its arguments, and names the function it was generated for.
       body = {

@@ -43,10 +43,12 @@ internal class CapturedModels private constructor() {
             if (declaration.hasAnnotation(BevercNames.TEMPLATE_ANNOTATION)) {
               models.templates[declaration] = context.readOrReport(file) { TemplateReader(declaration).read() }
             }
+
             if (declaration.hasAnnotation(BevercNames.SHAPE_ANNOTATION)) {
               models.functionShapes[declaration.symbol] =
                 context.readOrReport(file) { ShapeReader.readFunction(declaration) }
             }
+
             super.visitSimpleFunction(declaration)
           }
         })
