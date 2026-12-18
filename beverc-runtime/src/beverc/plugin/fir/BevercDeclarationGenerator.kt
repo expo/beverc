@@ -1,6 +1,5 @@
 package beverc.plugin.fir
 
-import beverc.fir.bind
 import beverc.fir.createCompanionObjectFromShape
 import beverc.fir.createConstructorsFromShape
 import beverc.fir.createFunctionFromShape
@@ -150,11 +149,11 @@ public open class BevercDeclarationGenerator(
     val context = sibling.context
     val function = createFunctionFromShape(
       owner = context.owner,
-      shape = spec.shape.bind(spec.typeArguments(context)),
-      member = spec.member,
+      shape = spec.shape,
       key = spec.key,
       name = sibling.name,
       parameters = spec.parameters(context),
+      returnType = spec.returnType?.invoke(context),
     )
     function.siblingOrigin = SiblingOrigin(context.original, spec)
     return function.symbol

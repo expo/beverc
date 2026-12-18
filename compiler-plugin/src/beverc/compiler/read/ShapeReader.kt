@@ -4,6 +4,7 @@ import beverc.compiler.BevercNames
 import beverc.compiler.read.type.TypeContext
 import beverc.model.ClassShape
 import beverc.model.ConstructorShape
+import beverc.model.FunctionShape
 import beverc.model.MemberShape
 import beverc.model.TClassKind
 import beverc.model.TModality
@@ -21,12 +22,14 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
+import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 
 /** Reads a `@Shape` class into a [ClassShape]: declarations and signatures only, bodies are ignored. */
 internal class ShapeReader(private val shape: IrClass) {
   private val types = TypeContext(typeParameters = shape.typeParameters, "shape '${shape.name}'")
+  private val signatures = SignatureReader(types)
 
   fun read(): ClassShape {
     val kind = when (shape.kind) {
@@ -54,7 +57,7 @@ internal class ShapeReader(private val shape: IrClass) {
           isPrimary = constructor == primary,
           parameters = constructor.parameters
             .filter { it.kind == IrParameterKind.Regular }
-            .map(::parameter)
+            .map(signatures::parameter)
         )
       }
 
@@ -65,13 +68,15 @@ internal class ShapeReader(private val shape: IrClass) {
           is IrProperty -> {
             if (declaration.isFakeOverride) {
               null
-            } else property(declaration)
+            } else signatures.property(declaration)
           }
 
           is IrSimpleFunction -> {
-            if (declaration.isFakeOverride || declaration.correspondingPropertySymbol != null) null else function(
-              declaration
-            )
+            if (declaration.isFakeOverride || declaration.correspondingPropertySymbol != null) {
+              null
+            } else {
+              signatures.function(declaration)
+            }
           }
 
           is IrConstructor -> {
@@ -100,7 +105,22 @@ internal class ShapeReader(private val shape: IrClass) {
     )
   }
 
-  private fun property(property: IrProperty): MemberShape.Property {
+  companion object {
+    /** Reads a top-level `@Shape` function into a [FunctionShape]: its signature only, the body is ignored. */
+    fun readFunction(function: IrSimpleFunction): FunctionShape {
+      if (function.parent !is IrFile) {
+        fail(function, "@Shape functions that are not top-level")
+      }
+
+      val types = TypeContext(typeParameters = emptyList(), "shape '${function.name}'")
+      return FunctionShape(SignatureReader(types).function(function))
+    }
+  }
+}
+
+/** Reads the signatures of shape members and of `@Shape` functions, whose type parameters are in [types]. */
+private class SignatureReader(private val types: TypeContext) {
+  fun property(property: IrProperty): MemberShape.Property {
     val getter = property.getter
       ?: fail(property, "shape property '${property.name}' without a getter")
 
@@ -122,9 +142,9 @@ internal class ShapeReader(private val shape: IrClass) {
     )
   }
 
-  private fun function(function: IrSimpleFunction): MemberShape.Function {
+  fun function(function: IrSimpleFunction): MemberShape.Function {
     if (function.typeParameters.isNotEmpty()) {
-      fail(function, "shape functions with their own type parameters")
+      fail(function, "shape functions with their own type parameters (use ParameterSplice and ReturnTypeSplice)")
     }
 
     if (function.isSuspend) {
@@ -133,6 +153,12 @@ internal class ShapeReader(private val shape: IrClass) {
 
     if (function.parameters.any { it.kind == IrParameterKind.Context }) {
       fail(function, "context parameters in shapes")
+    }
+
+    // `: ReturnTypeSplice`: the plugin passes the return type.
+    val isReturnTypeSplice = function.returnType.classOrNull?.owner?.classId == BevercNames.RETURN_TYPE_SPLICE_CLASS_ID
+    if (isReturnTypeSplice && function.returnType.isMarkedNullable()) {
+      fail(function, "a nullable ReturnTypeSplice (the plugin passes the whole return type, nullability included)")
     }
 
     return MemberShape.Function(
@@ -146,11 +172,16 @@ internal class ShapeReader(private val shape: IrClass) {
       receiverType = function.parameters.firstOrNull { it.kind == IrParameterKind.ExtensionReceiver }
         ?.let { types.type(it.type, it) },
       parameters = function.parameters.filter { it.kind == IrParameterKind.Regular }.map(::parameter),
-      returnType = types.type(function.returnType, function),
+      returnType = if (isReturnTypeSplice) {
+        RETURN_TYPE_SPLICE
+      } else {
+        types.type(function.returnType, function)
+      },
+      isReturnTypeSplice = isReturnTypeSplice,
     )
   }
 
-  private fun parameter(p: IrValueParameter): TParameter {
+  fun parameter(p: IrValueParameter): TParameter {
     if (p.defaultValue != null) {
       fail(p, "default values in shapes (declare the parameter without one)")
     }
@@ -184,6 +215,15 @@ internal class ShapeReader(private val shape: IrClass) {
         defaultValue = null,
       )
     }
+  }
+
+  private companion object {
+    /** The return type of a function returning `ReturnTypeSplice`, flagged by `isReturnTypeSplice`. */
+    val RETURN_TYPE_SPLICE = TType.Class(
+      classId = BevercNames.RETURN_TYPE_SPLICE_CLASS_ID.asString(),
+      arguments = emptyList(),
+      isNullable = false,
+    )
   }
 
   private fun modality(modality: Modality): TModality = when (modality) {

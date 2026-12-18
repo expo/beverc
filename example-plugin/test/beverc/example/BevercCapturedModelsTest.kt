@@ -5,6 +5,7 @@ import beverc.compiler.handlers.KotlinLikeModelRenderer
 import beverc.compiler.handlers.isUpdateTestData
 import beverc.internal.encodeModel
 import beverc.model.ClassShape
+import beverc.model.FunctionShape
 import beverc.model.ModelNode
 import org.jetbrains.kotlin.test.services.JUnit5Assertions.assertEqualsToFile
 import org.jetbrains.org.objectweb.asm.ClassReader
@@ -74,6 +75,7 @@ class BevercCapturedModelsTest {
         while (next != null && next.opcode < 0) next = next.next // Labels, line numbers and frames.
         val kind = when {
           model is ClassShape -> "classShape"
+          model is FunctionShape -> "functionShape"
           next is MethodInsnNode && next.owner == INTRINSICS_CLASS && next.name == BIND_LAMBDA -> "lambdaTemplate"
           else -> "functionTemplate"
         }

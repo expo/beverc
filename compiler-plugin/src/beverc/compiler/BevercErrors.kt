@@ -12,7 +12,7 @@ object BevercErrors : KtDiagnosticsContainer() {
   /** `template(...)` argument is not a callable reference to a `@Template` function. */
   val NOT_A_TEMPLATE_REFERENCE by error0<KtElement>()
 
-  /** `shape(...)` argument is not a class literal of a `@Shape` class. */
+  /** `shape(...)` argument is not a class literal of a `@Shape` class nor a reference to a `@Shape` function. */
   val NOT_A_SHAPE_REFERENCE by error0<KtElement>()
 
   /** `supertypes(...)` argument is not a class literal of a `@Mirror` with a name, or the overload is referenced. */
@@ -44,7 +44,8 @@ object BevercErrorMessages : BaseDiagnosticRendererFactory() {
     )
     map.put(
       BevercErrors.NOT_A_SHAPE_REFERENCE,
-      "The argument of 'beverc.shape()' must be a class literal of a class annotated with '@Shape'.",
+      "The argument of 'beverc.shape()' must be a class literal of a class annotated with '@Shape', " +
+        "or a callable reference to a top-level function annotated with '@Shape'.",
     )
     map.put(
       BevercErrors.NOT_A_MIRROR_REFERENCE,

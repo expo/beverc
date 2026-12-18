@@ -1,4 +1,4 @@
-// Captures @Shape classes; captureShape.generated.txt shows the shape models.
+// Captures @Shape classes and functions; captureShape.generated.txt shows the shape models.
 import beverc.*
 
 @Mirror("com.example.Codec")
@@ -27,7 +27,19 @@ private abstract class CompanionShape<T> private constructor(seed: Int) {
   abstract val codec: CodecMirror<T>
 }
 
+@Shape
+private external fun overload(pointer: Long, vararg parameters: ParameterSplice): ReturnTypeSplice
+
+@Shape
+internal fun String.describe(codec: CodecMirror<This>): Int = shapeBody()
+
 fun box(): String {
+  val overload = shape(::overload)
+  val describe = shape(String::describe)
+  if (overload.name != "overload" || !overload.function.isExternal) return "Fail: overload ${overload.name}"
+  if (!overload.function.isReturnTypeSplice) return "Fail: overload return type"
+  if (overload.function.parameters.map { it.isSplice } != listOf(false, true)) return "Fail: overload parameters"
+  if (describe.function.receiverType == null || describe.function.isReturnTypeSplice) return "Fail: describe"
   val codec = shape(CodecShape::class)
   val hint = shape(HintShape::class)
   val companion = shape(CompanionShape::class)

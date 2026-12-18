@@ -1,9 +1,8 @@
 package beverc.plugin.dsl
 
 import beverc.fir.ShapeParameter
-import beverc.model.ClassShape
+import beverc.model.FunctionShape
 import beverc.model.FunctionTemplate
-import beverc.model.MemberShape
 import beverc.plugin.BevercShapeKey
 import beverc.plugin.dsl.context.BodyContext
 import beverc.plugin.dsl.context.SiblingContext
@@ -31,29 +30,31 @@ public class FunctionsBuilder internal constructor(private val selector: Functio
   }
 
   /**
-   * Generates [member] from [shape] next to each matching member function. By default [name] creates an
-   * overload of the original. [parameters] replaces `vararg ...: ParameterSplice` in the signature.
-   * [body] supplies the implementation in IR and can be omitted for an `external` function.
+   * Generates a function from the top-level `@Shape` function [shape] (`shape(::overload)`) next to each matching
+   * member function. By default [name] creates an overload of the original. [parameters] replaces
+   * `vararg ...: ParameterSplice` in the signature, and [returnType] is required when the shape function returns
+   * `ReturnTypeSplice` (e.g. `{ original.resolvedReturnType }`). [body] supplies the implementation in IR and can
+   * be omitted for an `external` function.
    *
    * [BodyContext.generatedSibling] and [BodyContext.generatedFrom] link the two functions across overloads.
    */
   public fun sibling(
-    shape: ClassShape,
-    member: String,
+    shape: FunctionShape,
     key: GeneratedDeclarationKey = BevercShapeKey,
-    typeArguments: SiblingContext.() -> List<ConeKotlinType> = { emptyList() },
+    returnType: (SiblingContext.() -> ConeKotlinType)? = null,
     parameters: SiblingContext.() -> List<ShapeParameter> = { emptyList() },
     name: SiblingContext.() -> Name = { original.name },
     body: (BodyContext.() -> FunctionTemplate?)? = null,
   ) {
-    require(shape.membersNamed(member).count { it is MemberShape.Function } == 1) {
-      "Shape '${shape.name}' declares no single function '$member'"
+    if (shape.function.isReturnTypeSplice) {
+      requireNotNull(returnType) { "Shape function '${shape.name}' returns `ReturnTypeSplice`: pass `returnType`" }
+    } else {
+      require(returnType == null) { "Shape function '${shape.name}' does not return `ReturnTypeSplice`: drop `returnType`" }
     }
     siblings += SiblingSpec(
       shape = shape,
-      member = member,
       key = key,
-      typeArguments = typeArguments,
+      returnType = returnType,
       parameters = parameters,
       name = name,
       body = body?.let(::BodyReplacementSpec)

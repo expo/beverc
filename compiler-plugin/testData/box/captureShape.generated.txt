@@ -1,3 +1,9 @@
+// box(): functionShape
+private external fun overload(pointer: Long, @Splice parameters: ParameterSplice): ReturnTypeSplice
+
+// box(): functionShape
+internal fun String.describe(codec: com.example.Codec<This>): Int
+
 // box(): classShape
 private class CodecShape<T> : com.example.Codec<T> {
   constructor() /* primary */
@@ -19,3 +25,4 @@ private class CompanionShape<T> {
   private constructor(seed: Int) /* primary */
   abstract val codec: com.example.Codec<T>
 }
+

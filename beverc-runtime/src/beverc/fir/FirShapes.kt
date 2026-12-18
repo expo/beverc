@@ -2,6 +2,7 @@ package beverc.fir
 
 import beverc.internal.toVisibility
 import beverc.model.ClassShape
+import beverc.model.FunctionShape
 import beverc.model.MemberShape
 import beverc.model.TClassKind
 import beverc.model.TModality
@@ -266,14 +267,15 @@ public fun FirExtension.createFunctionsFromShape(
         function,
         key,
         name,
-        emptyList()
+        parameters = emptyList(),
+        returnType = null,
       )
     }
 
 /**
  * Creates a member of [owner] from the shape function [member], named [name] (by default the shape's name, so
  * one shape function can stand for e.g. a generated overload of each user function), with [parameters] in place
- * of the shape's `vararg ...: ParameterSplice`.
+ * of the shape's `vararg ...: ParameterSplice` and [returnType] in place of a `ReturnTypeSplice` return type.
  */
 public fun FirExtension.createFunctionFromShape(
   owner: FirClassSymbol<*>,
@@ -282,6 +284,7 @@ public fun FirExtension.createFunctionFromShape(
   key: GeneratedDeclarationKey,
   name: Name = Name.identifier(member),
   parameters: List<ShapeParameter> = emptyList(),
+  returnType: ConeKotlinType? = null,
 ): FirNamedFunction {
   val function = shape
     .shape
@@ -296,7 +299,35 @@ public fun FirExtension.createFunctionFromShape(
     function,
     key,
     name,
-    parameters
+    parameters,
+    returnType,
+  )
+}
+
+/**
+ * Creates a member of [owner] from the top-level shape function [shape] (`shape(::overload)`), named [name] (by
+ * default the shape function's name, so one shape can stand for e.g. a generated overload of each user function),
+ * with [parameters] in place of its `vararg ...: ParameterSplice` and [returnType] in place of a `ReturnTypeSplice`
+ * return type.
+ */
+public fun FirExtension.createFunctionFromShape(
+  owner: FirClassSymbol<*>,
+  shape: FunctionShape,
+  key: GeneratedDeclarationKey,
+  name: Name = Name.identifier(shape.name),
+  parameters: List<ShapeParameter> = emptyList(),
+  returnType: ConeKotlinType? = null,
+): FirNamedFunction {
+  val types = typesOf(shape.name, typeArguments = emptyList(), owner)
+  return createFunction(
+    owner = owner,
+    types = types,
+    function = shape.function,
+    modality = Modality.FINAL,
+    key = key,
+    name = name,
+    parameters = parameters,
+    returnType = returnType
   )
 }
 
@@ -307,16 +338,40 @@ private fun FirExtension.createFunction(
   key: GeneratedDeclarationKey,
   name: Name,
   parameters: List<ShapeParameter>,
+  returnType: ConeKotlinType?,
 ): FirNamedFunction {
   val types = typesOf(shape, owner)
+  val modality = generatedModality(shape.shape, function)
+  return createFunction(
+    owner = owner,
+    types = types,
+    function = function,
+    modality = modality,
+    key = key,
+    name = name,
+    parameters = parameters,
+    returnType = returnType
+  )
+}
+
+private fun FirExtension.createFunction(
+  owner: FirClassSymbol<*>,
+  types: ConeTypes,
+  function: MemberShape.Function,
+  modality: Modality,
+  key: GeneratedDeclarationKey,
+  name: Name,
+  parameters: List<ShapeParameter>,
+  returnType: ConeKotlinType?,
+): FirNamedFunction {
   return createMemberFunction(
     owner,
     key,
     name,
-    types.cone(function.returnType)
+    returnTypeOf(function, returnType, types)
   ) {
     visibility = function.visibility.toVisibility()
-    modality = generatedModality(shape.shape, function)
+    this.modality = modality
     status {
       if (function.isOverride) {
         isOverride = true
@@ -339,6 +394,19 @@ private fun FirExtension.createFunction(
   }
 }
 
+/** The return type of [function]: the plugin's [spliced] one in place of the `ReturnTypeSplice` marker. */
+private fun returnTypeOf(function: MemberShape.Function, spliced: ConeKotlinType?, types: ConeTypes): ConeKotlinType {
+  if (function.isReturnTypeSplice) {
+    return requireNotNull(spliced) {
+      "Shape function '${function.name}' returns `ReturnTypeSplice`: pass the return type of the generated function"
+    }
+  }
+  require(spliced == null) {
+    "A return type was passed for shape function '${function.name}', which does not return `ReturnTypeSplice`"
+  }
+  return types.cone(function.returnType)
+}
+
 /**
  * Members of interface shapes keep their modality. In class shapes, `abstract` only means "the body comes
  * later" (the IR phase fills it), so those members are generated final.
@@ -353,11 +421,13 @@ private fun generatedModality(shape: ClassShape, member: MemberShape): Modality 
 
 /** Cone types of a bound shape: its type parameters are the bound type arguments; `This` is [owner]. */
 private fun FirExtension.typesOf(shape: BoundShape, owner: FirClassSymbol<*>?) =
-  ConeTypes(session, owner, "Shape '${shape.shape.name}'") { parameter ->
-    val argument = shape
-      .typeArguments
+  typesOf(shape.shape.name, shape.typeArguments, owner)
+
+private fun FirExtension.typesOf(name: String, typeArguments: List<ConeKotlinType>, owner: FirClassSymbol<*>?) =
+  ConeTypes(session, owner, "Shape '$name'") { parameter ->
+    val argument = typeArguments
       .getOrNull(parameter.index)
-      ?: error("Shape '${shape.shape.name}' references unknown type parameter #${parameter.index}")
+      ?: error("Shape '$name' references unknown type parameter #${parameter.index}")
 
     if (parameter.isNullable) {
       argument.withNullability(true, session.typeContext)

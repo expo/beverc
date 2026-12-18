@@ -34,6 +34,24 @@ public class ClassShape(
   override fun toString(): String = "ClassShape($name, ${members.size} members)"
 }
 
+/**
+ * The captured shape of a top-level `@Shape` function: the signature of one function a plugin generates in FIR,
+ * e.g. as a sibling of each selected function (`FunctionsBuilder.sibling`). Its body is ignored.
+ *
+ * It has no type parameters: the types the plugin computes are splices ([TParameter.isSplice],
+ * [MemberShape.Function.isReturnTypeSplice]). [TType.This] is the class the function is generated in.
+ */
+@Serializable
+public class FunctionShape(
+  /** The signature. Top-level functions are final and override nothing, so the generated member is final too. */
+  public val function: MemberShape.Function,
+) : ModelNode {
+  public val name: String
+    get() = function.name
+
+  override fun toString(): String = "FunctionShape($name)"
+}
+
 @Serializable
 public enum class TClassKind { CLASS, INTERFACE, OBJECT }
 
@@ -78,5 +96,7 @@ public sealed class MemberShape : ModelNode {
     /** A parameter with [TParameter.isSplice] marks where plugin-supplied parameters are inserted. */
     public val parameters: List<TParameter>,
     public val returnType: TType,
+    /** The return type is `ReturnTypeSplice`: the plugin passes the actual one when generating the function. */
+    public val isReturnTypeSplice: Boolean,
   ) : MemberShape()
 }

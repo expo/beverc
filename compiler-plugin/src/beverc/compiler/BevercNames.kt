@@ -36,6 +36,7 @@ internal object BevercNames {
   const val DECODE_MODEL_NAME = "decodeModel"
   val SHAPE_ANNOTATION = FqName("beverc.Shape")
   val PARAMETER_SPLICE_CLASS_ID: ClassId = ClassId.topLevel(FqName("beverc.ParameterSplice"))
+  val RETURN_TYPE_SPLICE_CLASS_ID: ClassId = ClassId.topLevel(FqName("beverc.ReturnTypeSplice"))
   val SHAPE_INTRINSIC = FqName("beverc.shape")
 
   /** `MembersBuilder.supertypes`, the DSL function whose `KClass` overload is rewritten to the `String` one. */
